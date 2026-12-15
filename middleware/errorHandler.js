@@ -1,13 +1,12 @@
-export const errorHandler = (err, req, res, next) => {
-  if (err.code === 11000) {
-    return res.status(409).json({ message: 'Already exists (duplicate value)' });
+const handleError = (res, error) => {
+  if (error.code === 11000) {
+    return res.status(400).json({ success: false, message: "Already exists" });
   }
-  if (err.name === 'ValidationError') {
-    return res.status(400).json({ message: err.message });
+  if (error.name === "ValidationError") {
+    return res.status(400).json({ success: false, message: error.message });
   }
-  if (err.name === 'CastError') {
-    return res.status(400).json({ message: 'Invalid ID' });
-  }
-  console.error(err);
-  res.status(500).json({ message: 'Server error' });
+  console.error(error);
+  return res.status(500).json({ success: false, message: "Server error" });
 };
+
+export default handleError;

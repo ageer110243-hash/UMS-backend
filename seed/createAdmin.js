@@ -1,9 +1,9 @@
 import 'dotenv/config';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
-import User from '../models/User.js';
+import User from '../models/UserModel.js';
 
-await mongoose.connect(process.env.MONGO_URI);
+await mongoose.connect(process.env.DB_URL);
 
 const exists = await User.findOne({ email: 'admin@gmail.com' });
 if (!exists) {

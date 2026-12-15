@@ -1,70 +1,281 @@
-import bcrypt from 'bcryptjs';
-import User from '../models/User.js';
-import { sendToken } from '../utils/token.js';
+import crypto from "crypto";
+import User from "../models/UserModel.js";
+import { sendToken, clearToken } from "../util/jwtToken.js";
+// import { sendEmail } from "../util/sendMaill.js";
+import handleError from "../middleware/errorHandler.js";
 
-export const login = async (req, res) => {
-  const { email, password } = req.body;
-  if (!email || !password) {
-    return res.status(400).json({ message: 'Email and password required' });
+const normalizeEmail = (email) => String(email || "").trim().toLowerCase();
+
+// ------------------------------------------------------------------- login
+const loginUser = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Email and password are required",
+      });
+    }
+
+    const user = await User.findOne({ email: normalizeEmail(email) }).select("+password");
+
+    // same message for "no user" and "wrong password"
+    if (!user || !(await user.comparePassword(password))) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid email or password",
+      });
+    }
+
+    if (user.status !== "Active") {
+      return res.status(403).json({
+        success: false,
+        message: "Account is not active. Contact the administrator.",
+      });
+    }
+
+    user.lastLoginAt = new Date();
+    await user.save({ validateBeforeSave: false });
+
+    sendToken(user, 200, res, "Logged in successfully");
+  } catch (error) {
+    return handleError(res, error);
   }
-
-  const user = await User.findOne({ email: email.toLowerCase() }).select('+passwordHash');
-  const ok = user && (await bcrypt.compare(password, user.passwordHash));
-
-  // Dono surat me same message, taake koi email guess na kar sake
-  if (!ok) return res.status(401).json({ message: 'Invalid email or password' });
-  if (user.status !== 'Active') {
-    return res.status(403).json({ message: 'Account is not active' });
-  }
-
-  user.lastLoginAt = new Date();
-  await user.save();
-  sendToken(res, user);
 };
 
-export const logout = (req, res) => {
-  res.clearCookie('token');
-  res.json({ success: true, message: 'Logged out' });
+// ----------------------------------------------------------------- profile
+const getMe = async (req, res) => {
+  return res.status(200).json({ success: true, user: req.user });
 };
 
-export const getMe = (req, res) => {
-  const u = req.user;
-  res.json({ id: u._id, name: u.name, email: u.email, role: u.role });
-};
+const updateProfile = async (req, res) => {
+  try {
+    // role, status, institutionalId can NOT be changed here
+    const allowed = ["name", "phone"];
+    const updates = {};
+    allowed.forEach((key) => {
+      if (req.body[key] !== undefined) updates[key] = req.body[key];
+    });
 
-// ---- Admin ke kaam ----
+    const user = await User.findByIdAndUpdate(req.user.id, updates, {
+      runValidators: true,
+      new: true,
+    });
 
-export const createUser = async (req, res) => {
-  const { institutionalId, name, email, password, role, departmentId, phone } = req.body;
-  if (!password || password.length < 8) {
-    return res.status(400).json({ message: 'Password must be at least 8 characters' });
+    return res.status(200).json({
+      success: true,
+      message: "Profile updated successfully",
+      user,
+    });
+  } catch (error) {
+    return handleError(res, error);
   }
-  const passwordHash = await bcrypt.hash(password, 10);
+};
 
-  const user = await User.create({
-    institutionalId, name, email, passwordHash, role, departmentId, phone,
+const logoutUser = async (req, res) => {
+  clearToken(res);
+  return res.status(200).json({
+    success: true,
+    message: "Logged out successfully",
   });
-  res.status(201).json({ id: user._id, name: user.name, role: user.role });
 };
 
-export const getUsers = async (req, res) => {
-  const filter = {};
-  if (req.query.role) filter.role = req.query.role;
-  if (req.query.status) filter.status = req.query.status;
+// ---------------------------------------------------------- password reset
+const resetPasswordRequest = async (req, res) => {
+  try {
+    const user = await User.findOne({ email: normalizeEmail(req.body.email) });
 
-  const users = await User.find(filter)
-    .populate('departmentId', 'name code')
-    .sort({ createdAt: -1 });
-  res.json(users);
+    // same answer whether the email exists or not
+    const genericReply = {
+      success: true,
+      message: "If this email is registered, a reset link has been sent.",
+    };
+
+    if (!user) return res.status(200).json(genericReply);
+
+    const resetToken = user.resetPassword();
+    await user.save({ validateBeforeSave: false });
+
+    const resetPasswordUrl = `${process.env.CLIENT_URL}/reset-password/${resetToken}`;
+
+    try {
+      await sendEmail({
+        email: user.email,
+        subject: "Reset Password Request",
+        message: `Click this link to reset your password (valid for 30 minutes): ${resetPasswordUrl}`,
+      });
+    } catch (mailError) {
+      user.resetPasswordToken = undefined;
+      user.resetPasswordExpire = undefined;
+      await user.save({ validateBeforeSave: false });
+      console.log(mailError);
+      return res.status(500).json({
+        success: false,
+        message: "Could not send the email. Please try again later.",
+      });
+    }
+
+    return res.status(200).json(genericReply);
+  } catch (error) {
+    return handleError(res, error);
+  }
 };
 
-export const updateUserStatus = async (req, res) => {
-  const { status } = req.body;
-  const user = await User.findByIdAndUpdate(
-    req.params.id,
-    { status },
-    { new: true, runValidators: true }
-  );
-  if (!user) return res.status(404).json({ message: 'User not found' });
-  res.json({ id: user._id, status: user.status });
+const resetPassword = async (req, res) => {
+  try {
+    const hashed = crypto.createHash("sha256").update(req.params.token).digest("hex");
+
+    const user = await User.findOne({
+      resetPasswordToken: hashed,
+      resetPasswordExpire: { $gt: Date.now() },
+    }).select("+resetPasswordToken +resetPasswordExpire");
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "Reset link is invalid or has expired",
+      });
+    }
+
+    const { password, confirmPassword } = req.body;
+
+    if (!password || password !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Passwords do not match",
+      });
+    }
+
+    user.password = password;
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpire = undefined;
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Password reset successfully. Please login.",
+    });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+const updatePassword = async (req, res) => {
+  try {
+    const { oldPassword, newPassword, confirmNewPassword } = req.body;
+
+    const user = await User.findById(req.user.id).select("+password");
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    if (!oldPassword || !(await user.comparePassword(oldPassword))) {
+      return res.status(400).json({
+        success: false,
+        message: "Old password is incorrect",
+      });
+    }
+
+    if (!newPassword || newPassword !== confirmNewPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "New passwords do not match",
+      });
+    }
+
+    user.password = newPassword;
+    await user.save();
+
+    sendToken(user, 200, res, "Password updated successfully");
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+// ------------------------------------------------- admin: user management
+// There is NO public register. Only the admin creates accounts.
+const createUser = async (req, res) => {
+  try {
+    const { institutionalId, name, email, password, role, departmentId, phone } = req.body;
+
+    if (!institutionalId || !name || !email || !password || !role) {
+      return res.status(400).json({
+        success: false,
+        message: "institutionalId, name, email, password and role are required",
+      });
+    }
+
+    const existing = await User.findOne({
+      $or: [{ email: normalizeEmail(email) }, { institutionalId }],
+    });
+    if (existing) {
+      return res.status(400).json({
+        success: false,
+        message: "Email or institutional ID is already registered",
+      });
+    }
+
+    // plain password goes in, the model hashes it (pre-save)
+    const user = await User.create({
+      institutionalId, name, email, password, role, departmentId, phone,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "User created successfully",
+      user: { id: user._id, name: user.name, email: user.email, role: user.role },
+    });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+const getUsers = async (req, res) => {
+  try {
+    const filter = {};
+    if (req.query.role) filter.role = req.query.role;
+    if (req.query.status) filter.status = req.query.status;
+
+    const users = await User.find(filter).sort({ createdAt: -1 });
+    return res.status(200).json({ success: true, users });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+const updateUserStatus = async (req, res) => {
+  try {
+    const { status } = req.body;
+
+    const user = await User.findByIdAndUpdate(
+      req.params.id,
+      { status },
+      { new: true, runValidators: true }
+    );
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "User status updated",
+      user,
+    });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+export {
+  loginUser,
+  getMe,
+  updateProfile,
+  logoutUser,
+  resetPasswordRequest,
+  resetPassword,
+  updatePassword,
+  createUser,
+  getUsers,
+  updateUserStatus,
 };

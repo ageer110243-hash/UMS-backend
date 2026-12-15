@@ -1,13 +1,25 @@
 import express from "express";
 import dotenv from "dotenv";
+import cors from "cors";
+import cookieParser from "cookie-parser";
 import Connection from "./db/connection.js";
+import authRoutes from "./router/authRoutes.js";
 
 
 dotenv.config();
-Connection()
+Connection();
 
 const app = express();
 const port = process.env.PORT || 3000;
+
+app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));
+app.use(express.json());
+app.use(cookieParser());
+
+app.get("/api/v1/health", (req, res) => res.json({ status: "ok" }));
+app.use("/api/v1/auth", authRoutes);
+
+  // hamesha sab routes ke baad
 
 app.listen(port, () => {
   console.log(`Listening on port ${port}`);
