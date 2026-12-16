@@ -3,6 +3,7 @@ import {
   loginUser, getMe, updateProfile, logoutUser,
   resetPasswordRequest, resetPassword, updatePassword,
   createUser, getUsers, updateUserStatus,
+  updateUserDepartment
 } from "../controllers/authController.js";
 import { protect, authorize } from "../middleware/auth.js";
 
@@ -20,5 +21,6 @@ router.post("/logout", protect, logoutUser);
 router.get("/users", protect, authorize("admin"), getUsers);
 router.post("/users", protect, authorize("admin"), createUser);
 router.patch("/users/:id/status", protect, authorize("admin"), updateUserStatus);
+router.patch("/users/:id/department", protect, authorize("admin"), updateUserDepartment);
 
 export default router;

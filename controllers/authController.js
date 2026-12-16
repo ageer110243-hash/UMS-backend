@@ -3,6 +3,8 @@ import User from "../models/UserModel.js";
 import { sendToken, clearToken } from "../util/jwtToken.js";
 // import { sendEmail } from "../util/sendMaill.js";
 import handleError from "../middleware/errorHandler.js";
+import mongoose from "mongoose";
+import Department from "../models/DepartmentModel.js";
 
 const normalizeEmail = (email) => String(email || "").trim().toLowerCase();
 
@@ -237,7 +239,10 @@ const getUsers = async (req, res) => {
     if (req.query.role) filter.role = req.query.role;
     if (req.query.status) filter.status = req.query.status;
 
-    const users = await User.find(filter).sort({ createdAt: -1 });
+    const users = await User.find(filter)
+      .populate("departmentId", "name code")
+      .sort({ createdAt: -1 });
+
     return res.status(200).json({ success: true, users });
   } catch (error) {
     return handleError(res, error);
@@ -267,6 +272,41 @@ const updateUserStatus = async (req, res) => {
   }
 };
 
+const updateUserDepartment = async (req, res) => {
+  try {
+    const { departmentId } = req.body;
+
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid user ID" });
+    }
+    if (!departmentId || !mongoose.isValidObjectId(departmentId)) {
+      return res.status(400).json({ success: false, message: "A valid departmentId is required" });
+    }
+
+    const department = await Department.findById(departmentId);
+    if (!department || department.status !== "Active") {
+      return res.status(400).json({ success: false, message: "Department not found or not active" });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.params.id,
+      { departmentId },
+      { new: true }
+    ).populate("departmentId", "name code");
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Department assigned",
+      user,
+    });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
 export {
   loginUser,
   getMe,
@@ -278,4 +318,5 @@ export {
   createUser,
   getUsers,
   updateUserStatus,
+  updateUserDepartment
 };

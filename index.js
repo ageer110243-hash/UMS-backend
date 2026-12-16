@@ -4,6 +4,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import Connection from "./db/connection.js";
 import authRoutes from "./router/authRoutes.js";
+import departmentRoutes from "./router/departmentRoutes.js";
 
 
 dotenv.config();
@@ -18,6 +19,8 @@ app.use(cookieParser());
 
 app.get("/api/v1/health", (req, res) => res.json({ status: "ok" }));
 app.use("/api/v1/auth", authRoutes);
+
+app.use("/api/v1/departments", departmentRoutes);
 
   // hamesha sab routes ke baad
 
