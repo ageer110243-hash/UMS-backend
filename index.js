@@ -21,6 +21,7 @@ app.get("/api/v1/health", (req, res) => res.json({ status: "ok" }));
 app.use("/api/v1/auth", authRoutes);
 
 app.use("/api/v1/departments", departmentRoutes);
+app.use("/api/v1/programs", programRoutes);
 
   // hamesha sab routes ke baad
 
