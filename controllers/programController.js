@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import Program from "../models/ProgramModel.js";
 import Department from "../models/DepartmentModel.js";
-import handleError from "../util/handleError.js";
+import handleError from "../middleware/errorHandler.js";
 
 const DEGREE_LEVELS = ["BS", "MS", "PhD"];
 const STATUSES = ["Active", "Archived"];

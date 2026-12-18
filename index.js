@@ -5,6 +5,8 @@ import cookieParser from "cookie-parser";
 import Connection from "./db/connection.js";
 import authRoutes from "./router/authRoutes.js";
 import departmentRoutes from "./router/departmentRoutes.js";
+import programRoutes from "./router/programRoutes.js"
+
 
 
 dotenv.config();
