@@ -7,6 +7,8 @@ import authRoutes from "./router/authRoutes.js";
 import departmentRoutes from "./router/departmentRoutes.js";
 import programRoutes from "./router/programRoutes.js"
 import courseRoutes from "./router/courseRoutes.js";
+import academicYearRoutes from "./router/academicYearRoutes.js";
+import termRoutes from "./router/termRoutes.js";
 
 
 
@@ -26,6 +28,8 @@ app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/departments", departmentRoutes);
 app.use("/api/v1/programs", programRoutes);
 app.use("/api/v1/courses", courseRoutes);
+app.use("/api/v1/academic-years", academicYearRoutes);
+app.use("/api/v1/terms", termRoutes);
 
   // hamesha sab routes ke baad
 

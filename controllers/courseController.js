@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import Course from "../models/CourseModel.js";
 import Department from "../models/DepartmentModel.js";
-import handleError from "../util/handleError.js";
+import handleError from "../middleware/errorHandler.js";
 
 const STATUSES = ["Active", "Archived"];
 
