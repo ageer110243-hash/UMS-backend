@@ -6,6 +6,7 @@ import Connection from "./db/connection.js";
 import authRoutes from "./router/authRoutes.js";
 import departmentRoutes from "./router/departmentRoutes.js";
 import programRoutes from "./router/programRoutes.js"
+import courseRoutes from "./router/courseRoutes.js";
 
 
 
@@ -24,6 +25,7 @@ app.use("/api/v1/auth", authRoutes);
 
 app.use("/api/v1/departments", departmentRoutes);
 app.use("/api/v1/programs", programRoutes);
+app.use("/api/v1/courses", courseRoutes);
 
   // hamesha sab routes ke baad
 
