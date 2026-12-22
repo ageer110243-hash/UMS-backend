@@ -10,6 +10,7 @@ import courseRoutes from "./router/courseRoutes.js";
 import academicYearRoutes from "./router/academicYearRoutes.js";
 import termRoutes from "./router/termRoutes.js";
 import sectionRoutes from "./router/sectionRoutes.js";
+import enrollmentRoutes from "./router/enrollmentRoutes.js";
 
 
 
@@ -32,6 +33,7 @@ app.use("/api/v1/courses", courseRoutes);
 app.use("/api/v1/academic-years", academicYearRoutes);
 app.use("/api/v1/terms", termRoutes);
 app.use("/api/v1/sections", sectionRoutes);
+app.use("/api/v1/enrollments", enrollmentRoutes);
 
 
   // hamesha sab routes ke baad
